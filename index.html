@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StadiumIQ 2026 - World Cup Stadium Operations & Fan Portal</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+  <!-- Top Navigation Header -->
+  <header class="top-header">
+    <div class="logo-container">
+      <h1 class="logo-logo">StadiumIQ</h1>
+      <span class="logo-badge">FIFA 2026</span>
+    </div>
+
+    <div class="view-switcher" id="viewSwitcher">
+      <button class="switch-btn active" data-view="fan" id="fanBtn">
+        🎟️ Fan Companion
+      </button>
+      <button class="switch-btn" data-view="ops" id="opsBtn">
+        🎛️ Operations Command
+      </button>
+    </div>
+
+    <div class="header-status">
+      <div class="live-indicator">
+        <div class="pulse-dot"></div>
+        LIVE STADIUM FEEDS
+      </div>
+    </div>
+  </header>
+
+  <!-- App Main Content Wrapper -->
+  <main class="app-container">
+
+    <!-- Left Pane: Sticky Map and Live Gate Stats (Visible in both views for real-time sync) -->
+    <aside class="left-pane">
+      <div class="pane-section">
+        <h2 class="section-title">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+            <circle cx="12" cy="10" r="3" />
+          </svg>
+          MetLife Stadium Map
+        </h2>
+
+        <div class="stadium-map-container">
+          <!-- Stylized Stadium SVG Outline -->
+          <svg class="stadium-svg" viewBox="0 0 400 400" id="stadiumSvg">
+            <!-- Outer stadium boundary -->
+            <ellipse cx="200" cy="200" rx="180" ry="150" fill="none" stroke="#253560" stroke-width="6" />
+            <!-- Intermediate boundary / stand rings -->
+            <ellipse cx="200" cy="200" rx="140" ry="110" fill="none" stroke="rgba(37, 53, 96, 0.4)" stroke-width="4" />
+            <ellipse cx="200" cy="200" rx="110" ry="85" fill="none" stroke="rgba(37, 53, 96, 0.2)" stroke-width="3" />
+
+            <!-- Football pitch in the center -->
+            <rect x="140" y="150" width="120" height="100" rx="8" fill="rgba(0, 242, 254, 0.05)"
+              stroke="var(--accent-cyan)" stroke-dasharray="3,3" stroke-width="1.5" />
+            <circle cx="200" cy="200" r="25" fill="none" stroke="var(--accent-cyan)" stroke-dasharray="3,3"
+              stroke-width="1.5" />
+            <line x1="200" y1="150" x2="200" y2="250" stroke="var(--accent-cyan)" stroke-dasharray="3,3"
+              stroke-width="1.5" />
+
+            <!-- Gate Anchors & Sensor Radians (Interactive Gate Nodes) -->
+            <!-- Gate A: North -->
+            <g class="gate-pin" id="pin-GateA" transform="translate(200, 40)">
+              <circle r="14" fill="rgba(57, 255, 20, 0.15)" stroke="var(--accent-cyan)" stroke-width="1.5" />
+              <circle class="gate-glow" r="14" fill="none" stroke="var(--accent-cyan)" stroke-width="1.5" />
+              <circle r="7" class="gate-status-dot gate-low" />
+              <text y="-18" font-size="10" font-weight="700" fill="var(--text-main)" text-anchor="middle">GATE A</text>
+            </g>
+
+            <!-- Gate B: East -->
+            <g class="gate-pin" id="pin-GateB" transform="translate(360, 200)">
+              <circle r="14" fill="rgba(255, 56, 56, 0.15)" stroke="var(--accent-cyan)" stroke-width="1.5" />
+              <circle class="gate-glow" r="14" fill="none" stroke="var(--accent-cyan)" stroke-width="1.5" />
+              <circle r="7" class="gate-status-dot gate-high" />
+              <text x="22" y="4" font-size="10" font-weight="700" fill="var(--text-main)" text-anchor="start">GATE
+                B</text>
+            </g>
+
+            <!-- Gate C: South -->
+            <g class="gate-pin" id="pin-GateC" transform="translate(200, 360)">
+              <circle r="14" fill="rgba(255, 215, 0, 0.15)" stroke="var(--accent-cyan)" stroke-width="1.5" />
+              <circle class="gate-glow" r="14" fill="none" stroke="var(--accent-cyan)" stroke-width="1.5" />
+              <circle r="7" class="gate-status-dot gate-medium" />
+              <text y="24" font-size="10" font-weight="700" fill="var(--text-main)" text-anchor="middle">GATE C</text>
+            </g>
+
+            <!-- Gate D: West -->
+            <g class="gate-pin" id="pin-GateD" transform="translate(40, 200)">
+              <circle r="14" fill="rgba(57, 255, 20, 0.15)" stroke="var(--accent-cyan)" stroke-width="1.5" />
+              <circle class="gate-glow" r="14" fill="none" stroke="var(--accent-cyan)" stroke-width="1.5" />
+              <circle r="7" class="gate-status-dot gate-low" />
+              <text x="-22" y="4" font-size="10" font-weight="700" fill="var(--text-main)" text-anchor="end">GATE
+                D</text>
+            </g>
+
+            <!-- Dynamic Incident Markers Group -->
+            <g id="incidentPinsGroup"></g>
+          </svg>
+        </div>
+
+        <div class="map-legend">
+          <div class="legend-item">
+            <div class="legend-color" style="background-color: var(--accent-green)"></div>
+            <span>Low Queue (<5m)< /span>
+          </div>
+          <div class="legend-item">
+            <div class="legend-color" style="background-color: var(--accent-gold)"></div>
+            <span>Medium Queue (10m)</span>
+          </div>
+          <div class="legend-item">
+            <div class="legend-color" style="background-color: var(--accent-red)"></div>
+            <span>High Queue (25m+)</span>
+          </div>
+          <div class="legend-item">
+            <div class="legend-color" style="background-color: #555"></div>
+            <span>Gate Closed</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="pane-section">
+        <h2 class="section-title">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+            <circle cx="9" cy="7" r="4" />
+            <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+            <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+          </svg>
+          Live Gate Flow
+        </h2>
+
+        <div class="gate-list" id="gateListContainer">
+          <!-- Gate cards will be injected by state.js subscription -->
+        </div>
+      </div>
+    </aside>
+
+    <!-- Right Pane: Switchable Fan vs. Operations Dashboards -->
+    <section class="right-pane">
+
+      <!-- 🎟️ VIEW 1: FAN & VOLUNTEER PORTAL -->
+      <div class="view-panel active" id="fanViewPanel">
+        <div class="grid-two-col">
+
+          <!-- Chat Companion (Left Column) -->
+          <div class="glass-panel" style="display: flex; flex-direction: column; gap: 16px;">
+            <div class="panel-header-row" style="margin-bottom: 8px;">
+              <h3 class="panel-title-text">
+                <span style="font-size: 20px;">🤖</span> GenAI Tournament Assistant
+              </h3>
+              <div class="live-indicator"
+                style="background: rgba(0, 242, 254, 0.08); border-color: rgba(0, 242, 254, 0.2); color: var(--accent-cyan);">
+                ONLINE & MULTILINGUAL
+              </div>
+            </div>
+
+            <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 8px;">
+              Ask about shuttles, shortest gate lines, accessibility assistance, or green points. Try typing in Spanish
+              or French!
+            </p>
+
+            <div class="chat-container">
+              <div class="chat-messages" id="chatMessages">
+                <!-- Seeding initial welcoming message -->
+                <div class="chat-bubble bubble-ai">
+                  Welcome to the FIFA World Cup 2026! 🏆 I am your AI Stadium Assistant. How can I guide you today?
+                </div>
+              </div>
+              <div class="chat-input-area">
+                <input type="text" class="chat-input" id="chatInput"
+                  placeholder="Ask about gates, accessibility, transit...">
+                <button class="chat-send-btn" id="chatSendBtn">
+                  <svg viewBox="0 0 24 24">
+                    <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sustainability & Report Issue (Right Column) -->
+          <div style="display: flex; flex-direction: column; gap: 24px;">
+
+            <!-- Sustainability Card -->
+            <div class="glass-panel sustainability-card">
+              <div class="sustainability-score-row">
+                <div>
+                  <h3 class="panel-title-text" style="color: var(--accent-green);">
+                    <span>🌱</span> Green Tournament Action
+                  </h3>
+                  <p style="font-size: 12px; color: var(--text-muted); margin-top: 4px;">Earn points to unlock FIFA
+                    vouchers</p>
+                </div>
+                <div class="sustainability-value" id="greenPointsDisplay">120</div>
+              </div>
+
+              <div class="sustainability-tasks" id="sustainabilityTasksContainer">
+                <!-- Injected via state.js -->
+              </div>
+            </div>
+
+            <!-- Quick Incident Reporter -->
+            <div class="glass-panel">
+              <h3 class="panel-title-text" style="margin-bottom: 12px;">
+                <span>⚠️</span> Fast-Report Stadium Issue
+              </h3>
+              <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 16px;">
+                Directly alerts stadium staff. AI will categorize and draft response logistics.
+              </p>
+
+              <form class="report-form" id="incidentReportForm" onsubmit="return false;">
+                <div class="form-group">
+                  <label class="form-label">Issue Category</label>
+                  <select class="form-select" id="reportCategory" required>
+                    <option value="Janitorial">🧹 Cleaning / Spills</option>
+                    <option value="Accessibility">♿ Accessibility Assistance</option>
+                    <option value="Crowd Control">👥 Crowd / Gate Congestion</option>
+                    <option value="Safety">🛡️ Security & Safety</option>
+                    <option value="Technical">⚙️ Tech / Scanner Issue</option>
+                  </select>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label">Stadium Location</label>
+                  <select class="form-select" id="reportLocation" required>
+                    <option value="Section 108">Section 108 (Lower Tier)</option>
+                    <option value="Section 220">Section 220 (Mid Tier)</option>
+                    <option value="Gate B Entrance">Gate B Entrance Plaza</option>
+                    <option value="Gate C Plaza">Gate C Southern Plaza</option>
+                    <option value="Upper Deck Gate C">Upper Deck Seating Bowl C</option>
+                    <option value="Gate D Transit Station">Gate D West Bus Loop</option>
+                  </select>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label">Issue Details</label>
+                  <input type="text" class="form-input" id="reportTitle"
+                    placeholder="e.g., Beverage spill or wheelchair request" required>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label">Full Description</label>
+                  <textarea class="form-textarea" id="reportDescription" rows="2"
+                    placeholder="Describe the issue to help staff response..." required></textarea>
+                </div>
+
+                <button type="submit" class="form-submit-btn">File Alert Report</button>
+              </form>
+            </div>
+
+          </div>
+
+        </div>
+      </div>
+
+      <!-- 🎛️ VIEW 2: OPERATIONS COMMAND CENTER -->
+      <div class="view-panel" id="opsViewPanel">
+
+        <!-- Live Incident feed and Copilot dashboard -->
+        <div class="grid-ops">
+
+          <!-- Incidents Feed -->
+          <div class="glass-panel" style="display: flex; flex-direction: column;">
+            <div class="panel-header-row">
+              <h3 class="panel-title-text">
+                <span>📋</span> Incident Command Hub
+              </h3>
+              <div class="live-indicator"
+                style="background: rgba(255, 56, 56, 0.08); border-color: rgba(255, 56, 56, 0.2); color: var(--accent-red);"
+                id="activeIncidentsBadge">
+                3 ACTIVE ALERTS
+              </div>
+            </div>
+
+            <div class="incident-board" id="incidentBoardContainer">
+              <!-- Dynamically populated incident lists -->
+            </div>
+
+            <!-- Operations Activity Log Feed -->
+            <div style="border-top: 1px solid var(--glass-border); margin-top: 20px; padding-top: 16px;">
+              <h4 style="font-size: 12px; font-weight: 700; color: var(--accent-cyan); text-transform: uppercase; margin-bottom: 10px; display: flex; align-items: center; gap: 6px;">
+                <span class="pulse-dot" style="width: 6px; height: 6px;"></span>
+                IoT Stadium Activity Stream
+              </h4>
+              <div id="opsLogsContainer" style="font-family: monospace; font-size: 11px; color: var(--text-muted); max-height: 110px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding: 8px; background: rgba(7, 11, 21, 0.45); border: 1px solid var(--glass-border); border-radius: 6px;">
+                <div style="color: var(--accent-green);">[13:10:00] SYSTEM: IoT perimeter sensors online. Gateway monitoring active.</div>
+                <div>[13:10:05] BROADCAST: Central signage terminals connected.</div>
+                <div>[13:10:12] TRANSIT: Electric shuttle tracking service started.</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- AI Operator Copilot Assistant -->
+          <div class="glass-panel copilot-panel">
+            <div class="panel-header-row">
+              <h3 class="panel-title-text" style="color: var(--accent-cyan);">
+                <span>✨</span> AI Operator Copilot
+              </h3>
+              <span class="logo-badge"
+                style="background: rgba(0, 242, 254, 0.08); border-color: rgba(0, 242, 254, 0.2); color: var(--accent-cyan);">DECISION
+                SUPPORT</span>
+            </div>
+
+            <div id="copilotContent">
+              <!-- Placeholder when no incident is selected -->
+              <div class="copilot-placeholder">
+                <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                  <path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 18a8 8 0 1 1 8-8 8 8 0 0 1-8 8z" />
+                  <path d="M12 6v6l4 2" />
+                </svg>
+                <p>Select an active incident from the list to invoke GenAI Decision Support and recommended dispatch
+                  actions.</p>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Bottom Row: Crowd Flow Simulation and Broadcaster -->
+        <div class="grid-ops">
+
+          <!-- Crowd Flow Simulator -->
+          <div class="glass-panel simulator-panel">
+            <h3 class="panel-title-text">
+              <span>🎚️</span> Crowd Congestion & Gate Controls
+            </h3>
+            <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 12px;">
+              Simulate gate blocks or closures. The GenAI Assistant will immediately dynamic-route fans to other zones
+              in real-time.
+            </p>
+
+            <div class="sim-control-grid" id="gateSimulatorControls">
+              <!-- Gate simulator toggles injected here -->
+            </div>
+          </div>
+
+          <!-- Multilingual Broadcast Composer -->
+          <div class="glass-panel broadcast-panel">
+            <h3 class="panel-title-text">
+              <span>📢</span> Smart Multilingual Broadcaster
+            </h3>
+            <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 12px;">
+              Input English messages. GenAI translates and formats notifications in French and Spanish for stadium
+              displays.
+            </p>
+
+            <div class="broadcast-composer-area">
+              <div class="composer-suggest-tags">
+                <span class="suggest-tag" data-preset="match_delay">⏱️ Kickoff Delay</span>
+                <span class="suggest-tag" data-preset="gate_alert">🚪 Close Gate C</span>
+                <span class="suggest-tag" data-preset="transit_update">🚌 Electric Shuttle</span>
+                <span class="suggest-tag" data-preset="green_points">🌱 Recycle Promo</span>
+              </div>
+
+              <div class="chat-input-area" style="padding: 6px; background: transparent; border-top: none;">
+                <input type="text" class="chat-input" id="broadcastInput"
+                  placeholder="Compose alert announcement in English...">
+                <button class="chat-send-btn" id="broadcastBtn">
+                  <span>Translate</span>
+                </button>
+              </div>
+
+              <div class="broadcast-output-grid">
+                <div class="broadcast-lang-box">
+                  <div class="broadcast-lang-label">
+                    <img src="https://flagcdn.com/w20/us.png" alt="US Flag" style="height: 11px;"> English (US)
+                  </div>
+                  <div class="broadcast-lang-text" id="broadcastEnOutput">—</div>
+                </div>
+                <div class="broadcast-lang-box">
+                  <div class="broadcast-lang-label">
+                    <img src="https://flagcdn.com/w20/es.png" alt="Spain Flag" style="height: 11px;"> Español (ES)
+                  </div>
+                  <div class="broadcast-lang-text" id="broadcastEsOutput">—</div>
+                </div>
+                <div class="broadcast-lang-box">
+                  <div class="broadcast-lang-label">
+                    <img src="https://flagcdn.com/w20/fr.png" alt="France Flag" style="height: 11px;"> Français (FR)
+                  </div>
+                  <div class="broadcast-lang-text" id="broadcastFrOutput">—</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+
+    </section>
+  </main>
+
+  <!-- Floating Map Tooltip -->
+  <div id="mapTooltip" style="position: absolute; display: none; background: rgba(13, 19, 38, 0.95); border: 1px solid var(--accent-cyan); color: var(--text-main); padding: 8px 12px; border-radius: 8px; font-size: 12px; pointer-events: none; z-index: 1000; box-shadow: 0 4px 15px rgba(0, 242, 254, 0.25); backdrop-filter: blur(8px); min-width: 140px; font-family: var(--font-main);"></div>
+
+  <!-- Modular Scripts -->
+  <script type="module" src="app.js"></script>
+</body>
+
+</html>
